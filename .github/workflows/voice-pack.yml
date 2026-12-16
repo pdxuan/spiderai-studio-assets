@@ -1,0 +1,56 @@
+# Dựng gói giọng VieNeu cho các nền tảng chưa có máy thật (Windows x64, mac Intel).
+# Mỗi máy chạy đúng scripts/build-voice-pack.mjs của SpiderAI Studio: gói nào không đọc được thành tiếng
+# (fetch-voice-models chạy thử fp32/int8/clone) thì build fail, không có gói.
+# Chạy tay: Actions → voice-pack → Run workflow. Tải lên release voice-pack-v1, gộp manifest.json với bản hiện có.
+name: voice-pack
+on:
+  workflow_dispatch:
+    inputs:
+      upload:
+        description: 'Tải gói lên release voice-pack-v1'
+        type: boolean
+        default: false
+permissions:
+  contents: write
+jobs:
+  build:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-15-intel]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24 }
+      - name: Python trần (không có vieneu)
+        run: node scripts/fetch-python.mjs
+      - name: Dựng gói giọng
+        run: node scripts/build-voice-pack.mjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pack-${{ matrix.os }}
+          path: release/voice-pack/
+          retention-days: 7
+  publish:
+    needs: build
+    if: ${{ inputs.upload }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { path: packs }
+      - name: Gộp manifest và tải lên
+        env: { GH_TOKEN: '${{ github.token }}', REPO: '${{ github.repository }}' }
+        run: |
+          mkdir -p out
+          gh release download voice-pack-v1 --repo "$REPO" --pattern manifest.json --dir out
+          cp packs/*/voice-*.tar.gz out/
+          node -e '
+            const fs = require("fs"), glob = fs.readdirSync("packs");
+            const m = JSON.parse(fs.readFileSync("out/manifest.json", "utf8"));
+            for (const d of glob) Object.assign(m.packs, JSON.parse(fs.readFileSync(`packs/${d}/manifest.json`, "utf8")).packs);
+            fs.writeFileSync("out/manifest.json", JSON.stringify(m, null, 2) + "\n");
+            console.log("manifest:", Object.keys(m.packs).join(", "));
+          '
+          gh release upload voice-pack-v1 out/* --repo "$REPO" --clobber
