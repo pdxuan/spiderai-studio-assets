@@ -37,7 +37,8 @@ try { execFileSync(py, ['-c', 'import vieneu'], { stdio: 'ignore', env: { ...pro
 console.log('── cài vieneu vào PYTHONUSERBASE riêng')
 // mac Intel: llvmlite ≥0.46 không còn wheel macosx x86_64, pip dựng từ nguồn và chết (cần LLVM). numba/llvmlite chỉ là
 // phụ thuộc kéo theo, bị slimVoicePython bỏ ngay sau đó — ghim bản cuối còn wheel là đủ (đo trên macos-15-intel 2026-12-16).
-const pins = process.platform === 'darwin' && process.arch === 'x64' ? ['llvmlite<0.46', 'numba<0.63'] : []
+// tokenizers 1.0 (2026-12) bỏ Tokenizer.encode mà vieneu vẫn gọi → giọng chết ở câu đầu; ghim ở mọi nền tảng.
+const pins = ['tokenizers<1', ...(process.platform === 'darwin' && process.arch === 'x64' ? ['llvmlite<0.46', 'numba<0.63'] : [])]
 const cons = path.join(STAGE, 'constraints.txt')
 if (pins.length) fs.writeFileSync(cons, pins.join('\n') + '\n')
 run(['-m', 'pip', 'install', '--user', '--no-warn-script-location', ...(pins.length ? ['-c', cons] : []), 'vieneu'])

@@ -64,7 +64,8 @@ async function download(url, to) {
 // webpage request". Ghim <0.16 vì yt-dlp chỉ nhận 0.10.x–0.15.x — bản mới hơn cài được nhưng
 // yt-dlp từ chối nạp, nên nhìn như chưa cài gì.
 const PRELOAD = ['yt-dlp', 'curl_cffi>=0.10,<0.16']
-if (process.argv.includes('--with-voice')) PRELOAD.push('vieneu')
+// tokenizers 1.0 bỏ Tokenizer.encode mà vieneu vẫn gọi (đo 2026-12-16) — ghim cùng vieneu ở mọi chỗ cài.
+if (process.argv.includes('--with-voice')) PRELOAD.push('vieneu', 'tokenizers<1')
 
 const manifestPath = path.join(DEST, 'preload.json')
 // `slim-1`: đổi danh sách gói bỏ (slim-voice-python.mjs) thì tăng số, để build/python cũ được dựng lại.
