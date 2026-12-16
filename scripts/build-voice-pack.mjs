@@ -65,7 +65,9 @@ const key = `${process.platform}-${process.arch}-py${minor.replace('.', '')}`
 const file = `voice-${key}.tar.gz`
 fs.mkdirSync(OUT, { recursive: true })
 console.log(`── đóng ${file}`)
-execFileSync('tar', ['-czf', path.join(OUT, file), '-C', STAGE, 'user', 'hub', 'NOTICE.txt'], { stdio: 'inherit' })
+// Windows: System32\\tar.exe — GNU tar của Git (hay đứng trước trên PATH) đọc `D:\\…` thành máy từ xa và chết.
+const sysTar = WIN && path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'tar.exe')
+execFileSync(sysTar && fs.existsSync(sysTar) ? sysTar : 'tar', ['-czf', path.join(OUT, file), '-C', STAGE, 'user', 'hub', 'NOTICE.txt'], { stdio: 'inherit' })
 const buf = fs.readFileSync(path.join(OUT, file))
 const entry = { file, sha256: crypto.createHash('sha256').update(buf).digest('hex'), size: buf.length, vieneu, builtAt: new Date().toISOString() }
 const mPath = path.join(OUT, 'manifest.json')
