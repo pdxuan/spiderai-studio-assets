@@ -35,7 +35,13 @@ const ask = (code) => execFileSync(py, ['-B', '-c', code], { env, encoding: 'utf
 try { execFileSync(py, ['-c', 'import vieneu'], { stdio: 'ignore', env: { ...process.env, PYTHONNOUSERSITE: '1' } }); console.error('✖ build/python đã có sẵn vieneu — dựng lại không có giọng: node scripts/fetch-python.mjs --force'); process.exit(1) } catch { /* đúng: Python trần */ }
 
 console.log('── cài vieneu vào PYTHONUSERBASE riêng')
-run(['-m', 'pip', 'install', '--user', '--no-warn-script-location', 'vieneu'])
+// mac Intel: llvmlite ≥0.46 không còn wheel macosx x86_64, pip dựng từ nguồn và chết (cần LLVM). numba/llvmlite chỉ là
+// phụ thuộc kéo theo, bị slimVoicePython bỏ ngay sau đó — ghim bản cuối còn wheel là đủ (đo trên macos-15-intel 2026-12-16).
+const pins = process.platform === 'darwin' && process.arch === 'x64' ? ['llvmlite<0.46', 'numba<0.63'] : []
+const cons = path.join(STAGE, 'constraints.txt')
+if (pins.length) fs.writeFileSync(cons, pins.join('\n') + '\n')
+run(['-m', 'pip', 'install', '--user', '--no-warn-script-location', ...(pins.length ? ['-c', cons] : []), 'vieneu'])
+if (pins.length) fs.rmSync(cons)
 const site = ask('import site;print(site.getusersitepackages())')
 slimVoicePython(py, site, env)
 const vieneu = ask('import importlib.metadata as m;print(m.version("vieneu"))')

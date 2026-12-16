@@ -88,8 +88,12 @@ fs.mkdirSync(DEST, { recursive: true })
 if (WIN) {
   if (!fs.existsSync(ZIP)) await download(`https://www.python.org/ftp/python/${VERSION}/python-${VERSION}-embed-amd64.zip`, ZIP)
 
-  // PowerShell's Expand-Archive is always present on Windows; no unzip dependency to install.
-  execFileSync('powershell', ['-NoProfile', '-Command', `Expand-Archive -Path '${ZIP}' -DestinationPath '${DEST}' -Force`], { stdio: 'inherit' })
+  // tar.exe (bsdtar, mở được .zip) có sẵn trong Windows 10+. KHÔNG dùng `powershell Expand-Archive`: chạy từ
+  // PowerShell 7, PSModulePath của bản 7 làm powershell 5.1 nạp nhầm module Archive → "Cannot find an overload for
+  // ExtractToDirectory", lỗi không dừng lệnh nên script đi tiếp với thư mục rỗng (đo trên GitHub windows-latest 2026-12-16).
+  const tar = path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'tar.exe')
+  execFileSync(fs.existsSync(tar) ? tar : 'tar', ['-xf', ZIP, '-C', DEST], { stdio: 'inherit' })
+  if (!fs.existsSync(py)) { console.error(`✖ Giải nén xong nhưng không thấy ${py}`); process.exit(1) }
 
   // The embeddable build ships a `._pth` that disables site-packages, so anything pip installs would
   // be invisible to the interpreter. Uncommenting `import site` restores normal lookup.
