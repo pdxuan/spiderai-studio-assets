@@ -28,6 +28,8 @@ jobs:
         run: node scripts/fetch-python.mjs
       - name: Dựng gói giọng
         run: node scripts/build-voice-pack.mjs
+      - name: Cài thử như app (giải bằng tar hệ thống, import vieneu từ đó)
+        run: node scripts/verify-voice-pack.mjs
       - uses: actions/upload-artifact@v4
         with:
           name: pack-${{ matrix.os }}

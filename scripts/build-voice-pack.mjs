@@ -65,9 +65,13 @@ const key = `${process.platform}-${process.arch}-py${minor.replace('.', '')}`
 const file = `voice-${key}.tar.gz`
 fs.mkdirSync(OUT, { recursive: true })
 console.log(`── đóng ${file}`)
-// Windows: System32\\tar.exe — GNU tar của Git (hay đứng trước trên PATH) đọc `D:\\…` thành máy từ xa và chết.
-const sysTar = WIN && path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'tar.exe')
-execFileSync(sysTar && fs.existsSync(sysTar) ? sysTar : 'tar', ['-czf', path.join(OUT, file), '-C', STAGE, 'user', 'hub', 'NOTICE.txt'], { stdio: 'inherit' })
+// Windows: tar.exe của hệ thống (bsdtar) chết khi nén cây này — mã 0xC0000005 (access violation), không một dòng lỗi
+// (đo trên GitHub windows-latest 2026-12-16). Nén bằng tarfile của chính Python đi kèm: cùng định dạng tar.gz.
+if (WIN) {
+  execFileSync(py, ['-c', 'import os,sys,tarfile\nwith tarfile.open(sys.argv[1], "w:gz", compresslevel=6) as t:\n  for n in ("user", "hub", "NOTICE.txt"): t.add(os.path.join(sys.argv[2], n), arcname=n)', path.join(OUT, file), STAGE], { env, stdio: 'inherit' })
+} else {
+  execFileSync('tar', ['-czf', path.join(OUT, file), '-C', STAGE, 'user', 'hub', 'NOTICE.txt'], { stdio: 'inherit' })
+}
 const buf = fs.readFileSync(path.join(OUT, file))
 const entry = { file, sha256: crypto.createHash('sha256').update(buf).digest('hex'), size: buf.length, vieneu, builtAt: new Date().toISOString() }
 const mPath = path.join(OUT, 'manifest.json')
